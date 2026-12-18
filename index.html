@@ -77,6 +77,11 @@ td.c{font-weight:500;word-break:break-all}
 
 <!-- ================= QUÉT & QUAY ================= -->
 <section id="s-quay">
+  <div class="row" style="margin-bottom:6px">
+    <button class="b acc" id="mNhan">1. Nhận hàng</button>
+    <button class="b ghost" id="mQuay">2. Quay / chụp</button>
+  </div>
+  <p class="mut" id="modeHint"></p>
   <div class="grid2">
     <div>
       <div class="stage">
@@ -121,14 +126,25 @@ td.c{font-weight:500;word-break:break-all}
 
   <div class="card">
     <div class="row" style="justify-content:space-between">
-      <h3 style="margin:0">Đã quét trên máy này <span id="logCount" class="mut"></span></h3>
+      <div><h3 style="margin:0">Danh sách đã quét <span id="logCount" class="mut"></span></h3><span id="syncInfo"></span></div>
       <div class="row">
+        <select id="logFilter"><option value="">Tất cả</option><option value="chua">Chưa quay video</option><option value="roi">Đã quay video</option></select>
         <input type="text" id="logSearch" placeholder="Tìm mã đơn…" style="width:200px">
         <button class="b ghost" id="bLogXls">Tải Excel</button>
         <button class="b red" id="bLogClear">Xoá danh sách</button>
       </div>
     </div>
-    <div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th>Giờ quét</th><th>Mã đơn</th><th>Trên sàn</th><th>Video</th></tr></thead><tbody id="logBody"></tbody></table></div>
+    <div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th>Giờ nhận</th><th>Mã đơn</th><th>Người nhận</th><th>Trên sàn</th><th>Video</th></tr></thead><tbody id="logBody"></tbody></table></div>
+  </div>
+
+  <div class="card">
+    <h3>Đồng bộ nhiều điện thoại</h3>
+    <p class="mut">Các máy cùng dán một link đồng bộ (Google Sheet) sẽ dùng chung một danh sách. Video và ảnh vẫn gửi qua Zalo / Drive như cũ.</p>
+    <div class="row">
+      <input type="text" id="devName" placeholder="Tên người dùng máy này, ví dụ: Lan" style="flex:1 1 200px">
+      <input type="text" id="syncUrl" placeholder="Link đồng bộ https://script.google.com/…" style="flex:2 1 260px">
+      <button class="b" id="bSync">Lưu</button>
+    </div>
   </div>
 </section>
 
@@ -182,8 +198,8 @@ td.c{font-weight:500;word-break:break-all}
   <div class="card">
     <h2>Mỗi ngày làm 3 việc</h2>
     <ol class="steps">
-      <li><b>Nhận hàng hoàn:</b> mở trang này trên điện thoại → <b>Bật camera</b> → đưa mã vạch trên tem vào khung cam, máy kêu "bíp" là đã nhận mã.</li>
-      <li><b>Quay khui hàng:</b> bấm <b>Bắt đầu quay</b>, khui gói hàng trước camera, xong bấm <b>Dừng quay</b>. Cần ảnh thì bấm <b>Chụp ảnh</b> (chụp bao nhiêu tấm cũng được). Mã đơn và giờ được in sẵn trên video và ảnh.</li>
+      <li><b>Nhận hàng hoàn (lúc shipper giao):</b> chọn <b>1. Nhận hàng</b> → <b>Bật camera</b> → đưa lần lượt từng tem vào khung, mỗi tiếng "bíp" là một đơn đã ghi nhận. Đơn quét trùng sẽ báo màu vàng.</li>
+      <li><b>Quay khui hàng (1–2 ngày sau cũng được):</b> chọn <b>2. Quay / chụp</b> → quét tem, máy báo ngày nhận và đơn đã có video chưa → bấm <b>Bắt đầu quay</b>, khui gói hàng trước camera, xong bấm <b>Dừng quay</b>. Cần ảnh thì bấm <b>Chụp ảnh</b> (chụp bao nhiêu tấm cũng được). Mã đơn và giờ được in sẵn trên video và ảnh.</li>
       <li><b>Gửi video:</b> bấm <b>Gửi qua Zalo / Drive</b>. Nên gửi vào một thư mục Google Drive chung — admin gõ mã đơn vào ô tìm kiếm Drive là ra đúng video, không cần mở từng cái.</li>
     </ol>
   </div>
@@ -348,7 +364,7 @@ async function startCam(){
     const hints = new Map(); hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
     zx.setHints(hints);
   }
-  setScanning(!curCode);
+  setScanning(mode === 'nhan' || !curCode);
 }
 
 function stopCam(){
@@ -410,25 +426,49 @@ function matchInfo(code){
   return {k:'khớp', html:`<span class="pill p-ok">Có trên sàn</span> <span class="mut">${esc(phonePlat[i].src)}${s.prod ? ' · '+esc(s.prod) : ''}</span>`};
 }
 
-function gotCode(c){
-  setScanning(false);
+let lastAuto = '', lastAutoT = 0;
+function gotCode(c, manual){
+  if (mode === 'nhan'){
+    if (!manual && c === lastAuto && Date.now() - lastAutoT < 8000) return;
+    lastAuto = c; lastAutoT = Date.now();
+  } else setScanning(false);
   curCode = c;
   const m = matchInfo(c);
   const dup = log.find(x => x.code === c);
   $('curCode').textContent = c;
-  $('curStatus').innerHTML = m.html + (dup ? `<div class="mut" style="margin-top:4px">Mã này đã quét lúc ${esc(dup.t)}</div>` : '');
-  beep(m.k !== 'lạ');
-  if (!dup){ log.unshift({code:c, t:fmtDT(new Date()), match:m.k, video:''}); saveLog(); }
+  let note;
+  if (mode === 'nhan') note = dup ? `<div style="margin-top:4px"><span class="pill p-warn">Đơn này đã nhận rồi lúc ${esc(dup.t)}</span></div>` : '<div class="mut" style="margin-top:4px">Đã ghi nhận. Đưa tem đơn tiếp theo vào khung.</div>';
+  else note = dup ? `<div class="mut" style="margin-top:4px">Nhận hàng lúc ${esc(dup.t)}${dup.may ? ' (' + esc(dup.may) + ')' : ''} ·${dup.video ? 'đã có video: ' + esc(dup.video) : '<b>chưa quay video</b>'}</div>` : '<div class="mut" style="margin-top:4px">Đơn này chưa quét nhận hàng trên máy này — máy tự ghi nhận luôn.</div>';
+  $('curStatus').innerHTML = m.html + note;
+  beep(m.k !== 'lạ' && !(mode === 'nhan' && dup));
+  if (!dup){ const n = {code:c, t:fmtDT(new Date()), match:m.k, video:'', may:devName}; log.unshift(n); saveLog(); enqueue(n); }
 }
+
+let mode = store.get('hh_mode', 'nhan');
+function setMode(m){
+  mode = m; store.set('hh_mode', m);
+  $('mNhan').className = 'b ' + (m === 'nhan' ? 'acc' : 'ghost');
+  $('mQuay').className = 'b ' + (m === 'quay' ? 'acc' : 'ghost');
+  $('bRec').hidden = $('bShot').hidden = $('bScan').hidden = m === 'nhan';
+  $('modeHint').innerHTML = m === 'nhan'
+    ? '<b>Nhận hàng:</b> bật camera rồi đưa lần lượt từng tem đơn vào khung — máy tự quét liên tục, kêu "bíp" là đã ghi nhận, không cần bấm gì.'
+    : '<b>Quay / chụp:</b> quét mã trên tem, máy báo ngày nhận hàng, rồi bấm Bắt đầu quay hoặc Chụp ảnh. Xong bấm Quét mã khác để làm đơn tiếp.';
+  if (m === 'quay' && recorder == null) { curCode = ''; $('curCode').textContent = '—'; $('curStatus').innerHTML = ''; }
+  if (stream) setScanning(m === 'nhan' || !curCode);
+  if (m === 'quay') { $('logFilter').value = 'chua'; renderLog(); }
+}
+$('mNhan').onclick = () => { if (!(recorder && recorder.state === 'recording')) setMode('nhan'); };
+$('mQuay').onclick = () => setMode('quay');
 
 function saveLog(){ store.set('hh_log', log); renderLog(); }
 function renderLog(){
-  const q = normCode($('logSearch').value);
-  const list = log.filter(x => !q || x.code.includes(q));
-  $('logCount').textContent = `(${log.length} mã)`;
+  const q = normCode($('logSearch').value), f = $('logFilter').value;
+  const list = log.filter(x => (!q || x.code.includes(q)) && (!f || (f === 'chua' ? !x.video : !!x.video)));
+  const today = fmtDT(new Date()).slice(0, 10);
+  $('logCount').textContent = `(${log.length} mã · hôm nay ${log.filter(x => x.t.startsWith(today)).length} · chưa quay ${log.filter(x => !x.video).length})`;
   const tag = k => k==='khớp' ? '<span class="pill p-ok">Có</span>' : k==='lạ' ? '<span class="pill p-bad">Không có</span>' : '<span class="pill p-mut">?</span>';
-  $('logBody').innerHTML = list.slice(0, 300).map(x => `<tr><td>${esc(x.t)}</td><td class="c">${esc(x.code)}</td><td>${tag(x.match)}</td><td>${esc(x.video) || '<span class="mut">chưa quay</span>'}${x.photos ? ` · ${x.photos} ảnh` : ''}</td></tr>`).join('')
-    || '<tr><td colspan="4" class="mut">Chưa có mã nào.</td></tr>';
+  $('logBody').innerHTML = list.slice(0, 300).map(x => `<tr><td>${esc(x.t)}</td><td class="c">${esc(x.code)}</td><td>${esc(x.may)}</td><td>${tag(x.match)}</td><td>${esc(x.video) || '<span class="mut">chưa quay</span>'}${x.photos ? ` · ${x.photos} ảnh` : ''}</td></tr>`).join('')
+    || '<tr><td colspan="5" class="mut">Chưa có mã nào.</td></tr>';
 }
 
 function pickMime(){
@@ -458,7 +498,7 @@ function finishRec(){
   const name = `${curCode}_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.${ext}`;
   lastFile = new File(chunks, name, {type: type.split(';')[0]});
   const e = log.find(x => x.code === curCode);
-  if (e){ e.video = name; saveLog(); }
+  if (e){ e.video = name; saveLog(); enqueue(e); }
   showLast('Video vừa quay');
   $('bRec').textContent = 'Bắt đầu quay'; $('bRec').classList.replace('red','acc');
   $('bScan').disabled = false;
@@ -480,7 +520,7 @@ function takePhoto(){
     const d = new Date();
     const name = `${curCode}_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}_anh${n}.jpg`;
     lastFile = new File([b], name, {type:'image/jpeg'});
-    if (e) saveLog();
+    if (e){ saveLog(); enqueue(e); }
     beep(true);
     showLast(`Ảnh vừa chụp (ảnh thứ ${n} của đơn này)`);
   }, 'image/jpeg', 0.88);
@@ -489,7 +529,7 @@ $('bShot').onclick = takePhoto;
 $('bCam').onclick = () => stream ? stopCam() : startCam();
 $('bScan').onclick = () => { curCode = ''; $('curCode').textContent = '—'; $('curStatus').innerHTML = ''; setScanning(true); };
 $('bRec').onclick = () => (recorder && recorder.state === 'recording') ? recorder.stop() : startRec();
-const takeManual = () => { const c = normCode($('manual').value); if (c.length >= 4){ gotCode(c); $('manual').value = ''; } };
+const takeManual = () => { const c = normCode($('manual').value); if (c.length >= 4){ gotCode(c, true); $('manual').value = ''; } };
 $('bManual').onclick = takeManual;
 $('manual').addEventListener('keydown', e => { if (e.key === 'Enter') takeManual(); });
 $('bSave').onclick = () => {
@@ -503,9 +543,10 @@ $('bShare').onclick = async () => {
   try { await navigator.share({files:[lastFile], title:lastFile.name, text:lastFile.name}); } catch(e){}
 };
 $('logSearch').oninput = renderLog;
-$('bLogClear').onclick = () => { if (confirm('Xoá toàn bộ danh sách đã quét trên máy này?')){ log = []; saveLog(); } };
+$('logFilter').onchange = renderLog;
+$('bLogClear').onclick = () => { if (confirm(syncUrl ? 'Chỉ xoá trên máy này. Danh sách trên Google Sheet vẫn giữ và sẽ tải lại. Tiếp tục?' : 'Xoá toàn bộ danh sách đã quét trên máy này?')){ log = []; saveLog(); pull(); } };
 $('bLogXls').onclick = () => {
-  const ws = XLSX.utils.json_to_sheet(log.map(x => ({'Giờ quét':x.t, 'Mã đơn':x.code, 'Trên sàn':x.match==='khớp'?'Có':x.match==='lạ'?'Không có':'', 'Tên video':x.video, 'Số ảnh':x.photos||0})));
+  const ws = XLSX.utils.json_to_sheet(log.map(x => ({'Giờ nhận':x.t, 'Mã đơn':x.code, 'Người nhận':x.may||'','Trên sàn':x.match==='khớp'?'Có':x.match==='lạ'?'Không có':'', 'Tên video':x.video, 'Số ảnh':x.photos||0})));
   ws['!cols'] = [{wch:20},{wch:24},{wch:10},{wch:40}];
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Da quet');
   const d = new Date(); XLSX.writeFile(wb, `hang-hoan-da-quet_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}.xlsx`);
@@ -516,7 +557,86 @@ $('fPlatPhone').onchange = async e => {
   phoneIdx = buildIndex(phonePlat);
   $('platPhoneInfo').textContent = phonePlat.length ? `Đã nạp ${phonePlat.length} đơn từ ${e.target.files.length} file.` : 'Không đọc được đơn nào trong file.';
 };
+/* ---------- đồng bộ qua Google Sheet ---------- */
+const SYNC_EMBED = 'https://script.google.com/macros/s/AKfycbwlc8uB-sOjU5dGtcbdqMoJH_K3PXEQuCH7Mhwq2Wq2zbEFIMFLIqTidywMZQAeG3K3OQ/exec';
+let syncUrl = store.get('hh_sync', '') || SYNC_EMBED;
+let devName = store.get('hh_dev', '');
+let queue = store.get('hh_queue', []);
+let flushing = false, lastSync = null, syncErr = '';
+const tKey = t => { const m = String(t).match(/(\d+)\/(\d+)\/(\d+) (\d+):(\d+):?(\d*)/); return m ? `${m[3]}${pad(m[2])}${pad(m[1])}${pad(m[4])}${pad(m[5])}${pad(m[6]||0)}` : ''; };
+
+function enqueue(e){
+  if (!syncUrl) return;
+  queue = queue.filter(q => q.code !== e.code);
+  queue.push({code:e.code, t:e.t, may:e.may || devName, match:e.match, video:e.video || '', photos:e.photos || 0});
+  store.set('hh_queue', queue);
+  flush();
+}
+async function flush(){
+  if (!syncUrl || flushing || !queue.length){ showSync(); return; }
+  flushing = true;
+  const batch = queue.slice();
+  try {
+    const r = await fetch(syncUrl, {method:'POST', body:JSON.stringify({items:batch})});
+    const j = await r.json();
+    if (!j.ok) throw 0;
+    queue = queue.filter(q => !batch.includes(q)); store.set('hh_queue', queue);
+    lastSync = new Date(); syncErr = '';
+  } catch(e){ syncErr = 'mất mạng hoặc sai link'; }
+  flushing = false; showSync();
+}
+async function pull(){
+  if (!syncUrl) { showSync(); return; }
+  try {
+    const r = await fetch(syncUrl);
+    const j = await r.json();
+    if (!j.ok) throw 0;
+    const map = new Map(log.map(x => [x.code, x]));
+    for (const x of j.rows){
+      const c = normCode(x.code); if (!c) continue;
+      const l = map.get(c);
+      if (!l){ const n = {code:c, t:x.t, match:x.match || '?', video:x.video || '', photos:x.photos || 0, may:x.may || ''}; log.push(n); map.set(c, n); }
+      else {
+        if (!l.video && x.video) l.video = x.video;
+        if ((x.photos || 0) > (l.photos || 0)) l.photos = x.photos;
+        if (!l.may && x.may) l.may = x.may;
+      }
+    }
+    log.sort((a, b) => tKey(b.t).localeCompare(tKey(a.t)));
+    store.set('hh_log', log); renderLog();
+    lastSync = new Date(); syncErr = '';
+  } catch(e){ syncErr = 'mất mạng hoặc sai link'; }
+  showSync();
+}
+function showSync(){
+  const el = $('syncInfo');
+  if (!syncUrl){ el.innerHTML = '<span class="pill p-mut">Chỉ lưu trên máy này</span>'; return; }
+  el.innerHTML = syncErr
+    ? `<span class="pill p-bad">Chưa đồng bộ được (${esc(syncErr)})${queue.length ? ` · chờ gửi ${queue.length} mã` : ''}</span>`
+    : `<span class="pill p-ok">Đã đồng bộ${lastSync ? ' lúc ' + fmtDT(lastSync).slice(11, 16) : ''}${queue.length ? ` · đang gửi ${queue.length} mã` : ''}</span>`;
+}
+$('devName').value = devName;
+$('syncUrl').value = store.get('hh_sync', '');
+$('bSync').onclick = () => {
+  devName = $('devName').value.trim(); store.set('hh_dev', devName);
+  const u = $('syncUrl').value.trim();
+  store.set('hh_sync', u); syncUrl = u || SYNC_EMBED;
+  log.forEach(x => { if (!x.may) x.may = devName; });
+  if (syncUrl){ queue = log.map(x => ({code:x.code, t:x.t, may:x.may, match:x.match, video:x.video || '', photos:x.photos || 0})); store.set('hh_queue', queue); }
+  saveLog(); flush().then(pull);
+};
+setInterval(() => { flush(); pull(); }, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden){ flush(); pull(); } });
+addEventListener('online', flush);
+
+if (syncUrl && !store.get('hh_pushed', false) && log.length){
+  queue = log.map(x => ({code:x.code, t:x.t, may:x.may || devName, match:x.match, video:x.video || '', photos:x.photos || 0}));
+  store.set('hh_queue', queue);
+}
+store.set('hh_pushed', true);
 renderLog();
+setMode(mode);
+showSync(); flush(); pull();
 
 /* ================= ĐỐI CHIẾU ================= */
 let plat = [], khoCodes = [], res = null, filter = 'late';
