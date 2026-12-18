@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#141517">
+<title>Kho hàng hoàn</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e9eaec;--ink:#141517;--card:#fff;--line:#cfd2d6;--acc:#ff4f00;--ok:#13803b;--warn:#a85f00;--bad:#c4221f;--mut:#5d6168}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--ink);color:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header h1{font-size:20px;margin:0;font-weight:700;flex:1 1 160px}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{background:#2a2c30;color:#fff;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:500;min-height:44px;cursor:pointer}
+nav button.on{background:var(--acc)}
+main{max-width:1240px;margin:0 auto;padding:16px}
+section[hidden]{display:none}
+h2{font-size:22px;margin:0 0 8px;line-height:1.2}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 10px}
+.card{background:var(--card);border-radius:12px;padding:16px;margin-bottom:14px}
+.mut{color:var(--mut);font-size:14px}
+button.b{background:var(--ink);color:#fff;border:0;border-radius:10px;padding:12px 18px;font:inherit;font-weight:500;min-height:48px;cursor:pointer}
+button.b.acc{background:var(--acc)}
+button.b.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
+button.b.red{background:var(--bad)}
+button.b:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=text],input[type=number],select,textarea{font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);min-height:46px}
+textarea{width:100%;min-height:90px}
+label.file{display:inline-flex;align-items:center;gap:8px;border:1.5px dashed var(--ink);border-radius:10px;padding:10px 16px;min-height:48px;cursor:pointer;font-weight:500;background:#fff}
+label.file input{display:none}
+.grid2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
+@media(max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center}
+.stage canvas{width:100%;height:100%;object-fit:contain;display:block}
+.stage .hint{position:absolute;color:#fff;text-align:center;padding:20px;font-size:15px}
+.aim{position:absolute;left:12%;right:12%;top:30%;bottom:30%;border:3px solid var(--acc);border-radius:10px;pointer-events:none}
+.code{font-size:30px;font-weight:700;letter-spacing:.5px;word-break:break-all;line-height:1.15}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:14px;font-weight:500;color:#fff}
+.p-ok{background:var(--ok)}.p-bad{background:var(--bad)}.p-warn{background:var(--warn)}.p-mut{background:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border-radius:12px;padding:14px;border:0;text-align:left;font:inherit;color:var(--ink);cursor:pointer;border-top:6px solid var(--mut)}
+.stat b{display:block;font-size:34px;line-height:1.1}
+.stat.on{outline:3px solid var(--ink)}
+.stat.ok{border-top-color:var(--ok)}.stat.wait{border-top-color:var(--warn)}.stat.late{border-top-color:var(--bad)}.stat.odd{border-top-color:var(--acc)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;background:#fff}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:#f4f5f6;font-weight:500;white-space:nowrap}
+td.c{font-weight:500;word-break:break-all}
+.files{display:flex;flex-direction:column;gap:4px;margin:8px 0;font-size:14px}
+.steps{margin:0;padding-left:20px}
+.steps li{margin-bottom:4px}
+.rec{color:var(--bad);font-weight:700}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.code{font-size:24px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <h1>Kho hàng hoàn</h1>
+  <nav>
+    <button id="t-quay" class="on">Quét &amp; quay video</button>
+    <button id="t-doi">Đối chiếu với sàn</button>
+    <button id="t-hd">Hướng dẫn</button>
+  </nav>
+</header>
+<main>
+
+<!-- ================= QUÉT & QUAY ================= -->
+<section id="s-quay">
+  <div class="grid2">
+    <div>
+      <div class="stage">
+        <canvas id="cv" width="1280" height="720"></canvas>
+        <div class="aim" id="aim" hidden></div>
+        <div class="hint" id="hint">Bấm <b>Bật camera</b>, đưa mã vạch trên tem đơn vào khung cam để quét.</div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="b" id="bCam">Bật camera</button>
+        <button class="b ghost" id="bScan" disabled>Quét mã khác</button>
+        <button class="b acc" id="bRec" disabled>Bắt đầu quay</button>
+        <button class="b" id="bShot" disabled>Chụp ảnh</button>
+      </div>
+      <p class="mut" style="margin-top:8px">Video tự in <b>mã đơn + ngày giờ</b> lên hình và tự đặt tên file theo mã đơn — sau này chỉ cần gõ mã là tìm ra video.</p>
+    </div>
+    <div>
+      <div class="card">
+        <div class="mut">Mã đơn đang xử lý</div>
+        <div class="code" id="curCode">—</div>
+        <div id="curStatus" style="margin:6px 0 10px"></div>
+        <div class="row">
+          <input type="text" id="manual" placeholder="Gõ hoặc bắn mã bằng súng quét" autocomplete="off" style="flex:1 1 180px">
+          <button class="b" id="bManual">Nhận mã</button>
+        </div>
+      </div>
+      <div class="card" id="lastVid" hidden>
+        <h3 id="lvTitle">Video vừa quay</h3>
+        <p id="lvName" class="c" style="word-break:break-all"></p>
+        <div class="row">
+          <button class="b acc" id="bShare">Gửi qua Zalo / Drive</button>
+          <button class="b ghost" id="bSave">Lưu vào máy</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Danh sách đơn hoàn trên sàn (không bắt buộc)</h3>
+        <p class="mut">Nạp file đơn hoàn tải từ Shopee / TikTok thì khi quét, máy báo ngay đơn có trên sàn hay là hàng lạ.</p>
+        <label class="file">Chọn file sàn<input type="file" id="fPlatPhone" accept=".xlsx,.xls,.csv" multiple></label>
+        <div class="files" id="platPhoneInfo"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <h3 style="margin:0">Đã quét trên máy này <span id="logCount" class="mut"></span></h3>
+      <div class="row">
+        <input type="text" id="logSearch" placeholder="Tìm mã đơn…" style="width:200px">
+        <button class="b ghost" id="bLogXls">Tải Excel</button>
+        <button class="b red" id="bLogClear">Xoá danh sách</button>
+      </div>
+    </div>
+    <div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th>Giờ quét</th><th>Mã đơn</th><th>Trên sàn</th><th>Video</th></tr></thead><tbody id="logBody"></tbody></table></div>
+  </div>
+</section>
+
+<!-- ================= ĐỐI CHIẾU ================= -->
+<section id="s-doi" hidden>
+  <div class="grid2">
+    <div class="card">
+      <h3>Bước 1 · File đơn hoàn từ sàn</h3>
+      <p class="mut">Tải danh sách đơn hoàn / trả hàng từ Shopee và TikTok (Excel hoặc CSV), chọn cùng lúc nhiều file được.</p>
+      <label class="file">Chọn file sàn<input type="file" id="fPlat" accept=".xlsx,.xls,.csv" multiple></label>
+      <div class="files" id="platInfo"></div>
+      <div class="row" style="margin-top:8px">
+        <label for="dateCol" class="mut">Cột ngày để tính hạn</label>
+        <select id="dateCol" style="flex:1 1 200px"><option value="">(chưa có file)</option></select>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label for="days" class="mut">Quá bao nhiêu ngày chưa về thì báo trễ</label>
+        <input type="number" id="days" value="10" min="1" style="width:90px">
+      </div>
+    </div>
+    <div class="card">
+      <h3>Bước 2 · Hàng kho đã nhận</h3>
+      <p class="mut">Chọn file Excel nhân viên đã bắn, hoặc dán mã vào ô dưới (mỗi dòng một mã), hoặc lấy danh sách đã quét trên máy này.</p>
+      <div class="row">
+        <label class="file">Chọn file kho<input type="file" id="fKho" accept=".xlsx,.xls,.csv" multiple></label>
+        <button class="b ghost" id="bFromLog">Lấy từ danh sách đã quét</button>
+      </div>
+      <div class="files" id="khoInfo"></div>
+      <textarea id="paste" placeholder="Hoặc dán mã vào đây…"></textarea>
+    </div>
+  </div>
+  <div class="row" style="margin-bottom:14px">
+    <button class="b acc" id="bRun">Đối chiếu</button>
+    <button class="b ghost" id="bResXls" disabled>Tải kết quả Excel</button>
+    <span class="mut" id="runNote"></span>
+  </div>
+  <div id="result" hidden>
+    <div class="stats" id="stats"></div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <h3 id="resTitle" style="margin:0"></h3>
+        <input type="text" id="resSearch" placeholder="Tìm mã đơn…" style="width:220px">
+      </div>
+      <div class="scroll"><table class="stack"><thead><tr><th>Tình trạng</th><th>File</th><th>Mã đơn</th><th>Mã vận đơn</th><th>Sản phẩm</th><th>Ngày</th><th>Số ngày</th></tr></thead><tbody id="resBody"></tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= HƯỚNG DẪN ================= -->
+<section id="s-hd" hidden>
+  <div class="card">
+    <h2>Mỗi ngày làm 3 việc</h2>
+    <ol class="steps">
+      <li><b>Nhận hàng hoàn:</b> mở trang này trên điện thoại → <b>Bật camera</b> → đưa mã vạch trên tem vào khung cam, máy kêu "bíp" là đã nhận mã.</li>
+      <li><b>Quay khui hàng:</b> bấm <b>Bắt đầu quay</b>, khui gói hàng trước camera, xong bấm <b>Dừng quay</b>. Cần ảnh thì bấm <b>Chụp ảnh</b> (chụp bao nhiêu tấm cũng được). Mã đơn và giờ được in sẵn trên video và ảnh.</li>
+      <li><b>Gửi video:</b> bấm <b>Gửi qua Zalo / Drive</b>. Nên gửi vào một thư mục Google Drive chung — admin gõ mã đơn vào ô tìm kiếm Drive là ra đúng video, không cần mở từng cái.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>Cuối ngày đối chiếu</h2>
+    <ol class="steps">
+      <li>Shopee: Kênh Người Bán → Trả hàng/Hoàn tiền (và đơn Giao không thành công) → Xuất file.<br>TikTok: Seller Center → Đơn hàng → Trả hàng/Hoàn tiền → Xuất.</li>
+      <li>Mở thẻ <b>Đối chiếu với sàn</b> trên máy tính, chọn các file vừa tải và file kho (hoặc bấm “Lấy từ danh sách đã quét”).</li>
+      <li>Bấm <b>Đối chiếu</b>, xem 4 ô: đã về đúng, đang chờ, <b>quá hạn chưa về</b> (cần khiếu nại sàn), <b>hàng lạ</b> (kho nhận nhưng sàn không có — có thể trả nhầm đơn).</li>
+      <li>Bấm <b>Tải kết quả Excel</b> để lưu hoặc gửi cho admin.</li>
+    </ol>
+    <p class="mut">Máy tự dò mã ở mọi cột của file sàn (mã đơn, mã vận đơn, mã yêu cầu trả hàng…), nên bắn mã nào trên tem cũng khớp được.</p>
+  </div>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const fmtDT = d => `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+const fmtD = d => d ? `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}` : '';
+const store = {
+  get(k, def){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch(e){ return def; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+};
+
+/* ---------- tabs ---------- */
+const tabs = ['quay','doi','hd'];
+tabs.forEach(t => $('t-'+t).onclick = () => {
+  tabs.forEach(x => { $('t-'+x).classList.toggle('on', x===t); $('s-'+x).hidden = x!==t; });
+});
+
+/* ---------- đọc file Excel/CSV ---------- */
+const CODE_RE = /^[A-Z0-9][A-Z0-9_\-]{5,}$/;
+const normCode = v => String(v ?? '').trim().toUpperCase().replace(/\s+/g,'').replace(/^'/, '');
+const isCode = s => CODE_RE.test(s) && /\d/.test(s);
+
+function parseDate(v){
+  if (v instanceof Date && !isNaN(v)) return v;
+  if (typeof v === 'number' && v > 30000 && v < 80000) { const d = new Date(Math.round((v - 25569) * 864e5)); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); }
+  const s = String(v ?? '');
+  let m = s.match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);
+  if (m) return new Date(+m[1], m[2]-1, +m[3]);
+  m = s.match(/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/);
+  if (m) return new Date(+m[3], m[2]-1, +m[1]);
+  return null;
+}
+
+async function readBook(file){
+  const buf = await file.arrayBuffer();
+  return XLSX.read(buf, {type:'array', cellDates:true});
+}
+
+/* bảng của sàn: tìm dòng tiêu đề, giữ từng dòng */
+async function readPlatform(file){
+  const wb = await readBook(file);
+  const out = [];
+  for (const sn of wb.SheetNames){
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], {header:1, raw:true, defval:''});
+    if (!rows.length) continue;
+    let hi = 0, best = -1;
+    for (let i = 0; i < Math.min(12, rows.length); i++){
+      const n = rows[i].filter(c => typeof c === 'string' && c.trim() && !isCode(normCode(c))).length;
+      if (n > best){ best = n; hi = i; }
+    }
+    const head = rows[hi].map((h,i) => String(h||'').trim() || ('Cột '+(i+1)));
+    for (const r of rows.slice(hi+1)){
+      const keys = new Set();
+      r.forEach(c => { const s = normCode(c); if (isCode(s)) keys.add(s); });
+      if (!keys.size) continue;
+      const cells = {}; head.forEach((h,i) => cells[h] = r[i]);
+      out.push({src:file.name, head, cells, keys:[...keys]});
+    }
+  }
+  return out;
+}
+
+/* lấy mọi mã trong file kho */
+async function readKho(file){
+  const wb = await readBook(file);
+  const codes = [];
+  for (const sn of wb.SheetNames){
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], {header:1, raw:true, defval:''});
+    rows.forEach(r => r.forEach(c => { const s = normCode(c); if (isCode(s)) codes.push(s); }));
+  }
+  return codes;
+}
+
+const findCol = (head, re, not) => head.find(h => re.test(h) && !(not && not.test(h))) || '';
+function summary(row){
+  const h = row.head;
+  const order = findCol(h, /m[aã] ?đơn|order ?id|order_id|mã đơn hàng|id đơn/i, /vận|tracking|trả|return/i);
+  const track = findCol(h, /vận đơn|mã vận|tracking/i);
+  const prod  = findCol(h, /tên sản phẩm|sản phẩm|product/i, /id|mã|sku/i);
+  return {order: row.cells[order] ?? '', track: row.cells[track] ?? '', prod: row.cells[prod] ?? ''};
+}
+
+function buildIndex(rows){
+  const idx = new Map();
+  rows.forEach((r,i) => r.keys.forEach(k => { if (!idx.has(k)) idx.set(k, i); }));
+  return idx;
+}
+
+/* ================= QUÉT & QUAY ================= */
+const cv = $('cv'), ctx = cv.getContext('2d');
+const video = document.createElement('video');
+video.muted = true; video.playsInline = true; video.setAttribute('playsinline','');
+let stream = null, scanning = false, detector = null, zx = null, scanTimer = null;
+let curCode = '', recorder = null, chunks = [], recStart = 0, lastFile = null;
+let phonePlat = [], phoneIdx = new Map();
+let log = store.get('hh_log', []);
+
+function draw(){
+  if (stream && video.videoWidth){
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (cv.width !== vw || cv.height !== vh){ cv.width = vw; cv.height = vh; }
+    ctx.drawImage(video, 0, 0, vw, vh);
+    const fs = Math.round(vh * 0.045), bh = Math.round(fs * 2.6);
+    ctx.fillStyle = 'rgba(0,0,0,.62)'; ctx.fillRect(0, vh-bh, vw, bh);
+    ctx.font = `700 ${fs}px Geist, Arial, sans-serif`; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff';
+    ctx.fillText(`MÃ: ${curCode || '—'}`, fs*0.6, vh - bh/2);
+    const t = fmtDT(new Date());
+    const tw = ctx.measureText(t).width;
+    ctx.fillText(t, vw - tw - fs*0.6, vh - bh/2);
+    if (recorder && recorder.state === 'recording'){
+      const s = Math.floor((Date.now()-recStart)/1000);
+      const lbl = `REC ${pad(Math.floor(s/60))}:${pad(s%60)}`;
+      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(fs*0.4, fs*0.4, ctx.measureText(lbl).width + fs*2, fs*1.6);
+      ctx.fillStyle = '#ff2a2a'; ctx.beginPath(); ctx.arc(fs*1.1, fs*1.2, fs*0.35, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillText(lbl, fs*1.7, fs*1.2);
+    }
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+async function startCam(){
+  const v = {facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720}};
+  try { stream = await navigator.mediaDevices.getUserMedia({video:v, audio:true}); }
+  catch(e){
+    try { stream = await navigator.mediaDevices.getUserMedia({video:v}); }
+    catch(e2){ $('hint').innerHTML = 'Không mở được camera. Hãy cho phép trình duyệt dùng camera (bấm biểu tượng ổ khoá cạnh địa chỉ trang) rồi thử lại.'; return; }
+  }
+  video.srcObject = stream; await video.play();
+  $('hint').hidden = true; $('bCam').textContent = 'Tắt camera';
+  $('bScan').disabled = false; $('bRec').disabled = false; $('bShot').disabled = false;
+  if ('BarcodeDetector' in window){
+    try {
+      const want = ['code_128','code_39','code_93','ean_13','ean_8','itf','codabar','qr_code','data_matrix'];
+      const has = await BarcodeDetector.getSupportedFormats();
+      const f = want.filter(x => has.includes(x));
+      if (f.length) detector = new BarcodeDetector({formats:f});
+    } catch(e){}
+  }
+  if (!detector && window.ZXing){
+    zx = new ZXing.MultiFormatReader();
+    const hints = new Map(); hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+    zx.setHints(hints);
+  }
+  setScanning(!curCode);
+}
+
+function stopCam(){
+  if (recorder && recorder.state === 'recording') recorder.stop();
+  stream?.getTracks().forEach(t => t.stop()); stream = null;
+  setScanning(false);
+  ctx.clearRect(0,0,cv.width,cv.height);
+  $('hint').hidden = false; $('bCam').textContent = 'Bật camera';
+  $('bScan').disabled = true; $('bRec').disabled = true; $('bShot').disabled = true;
+}
+
+const scanCv = document.createElement('canvas'), scanCtx = scanCv.getContext('2d', {willReadFrequently:true});
+function setScanning(on){
+  scanning = on && !!stream;
+  $('aim').hidden = !scanning;
+  clearInterval(scanTimer);
+  if (scanning) scanTimer = setInterval(scanOnce, 300);
+}
+let busy = false;
+async function scanOnce(){
+  if (!scanning || busy || !video.videoWidth) return;
+  busy = true;
+  try {
+    let txt = '';
+    if (detector){
+      const r = await detector.detect(video);
+      if (r.length) txt = r[0].rawValue;
+    } else if (zx){
+      const vw = video.videoWidth, vh = video.videoHeight;
+      const w = Math.round(vw*0.8), h = Math.round(vh*0.5);
+      scanCv.width = w; scanCv.height = h;
+      scanCtx.drawImage(video, (vw-w)/2, (vh-h)/2, w, h, 0, 0, w, h);
+      try {
+        const lum = new ZXing.HTMLCanvasElementLuminanceSource(scanCv);
+        txt = zx.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(lum))).getText();
+      } catch(e){}
+    }
+    const c = normCode(txt);
+    if (c.length >= 5) gotCode(c);
+  } catch(e){}
+  busy = false;
+}
+
+function beep(ok){
+  try {
+    const a = new (window.AudioContext || window.webkitAudioContext)();
+    const o = a.createOscillator(), g = a.createGain();
+    o.frequency.value = ok ? 1200 : 380; o.connect(g); g.connect(a.destination);
+    g.gain.value = .15; o.start(); o.stop(a.currentTime + (ok ? .12 : .4));
+  } catch(e){}
+  navigator.vibrate?.(ok ? 80 : [120,80,120]);
+}
+
+function matchInfo(code){
+  if (!phonePlat.length) return {k:'?', html:'<span class="pill p-mut">Chưa nạp file sàn</span>'};
+  const i = phoneIdx.get(code);
+  if (i === undefined) return {k:'lạ', html:'<span class="pill p-bad">Không có trong file sàn — kiểm tra kỹ!</span>'};
+  const s = summary(phonePlat[i]);
+  return {k:'khớp', html:`<span class="pill p-ok">Có trên sàn</span> <span class="mut">${esc(phonePlat[i].src)}${s.prod ? ' · '+esc(s.prod) : ''}</span>`};
+}
+
+function gotCode(c){
+  setScanning(false);
+  curCode = c;
+  const m = matchInfo(c);
+  const dup = log.find(x => x.code === c);
+  $('curCode').textContent = c;
+  $('curStatus').innerHTML = m.html + (dup ? `<div class="mut" style="margin-top:4px">Mã này đã quét lúc ${esc(dup.t)}</div>` : '');
+  beep(m.k !== 'lạ');
+  if (!dup){ log.unshift({code:c, t:fmtDT(new Date()), match:m.k, video:''}); saveLog(); }
+}
+
+function saveLog(){ store.set('hh_log', log); renderLog(); }
+function renderLog(){
+  const q = normCode($('logSearch').value);
+  const list = log.filter(x => !q || x.code.includes(q));
+  $('logCount').textContent = `(${log.length} mã)`;
+  const tag = k => k==='khớp' ? '<span class="pill p-ok">Có</span>' : k==='lạ' ? '<span class="pill p-bad">Không có</span>' : '<span class="pill p-mut">?</span>';
+  $('logBody').innerHTML = list.slice(0, 300).map(x => `<tr><td>${esc(x.t)}</td><td class="c">${esc(x.code)}</td><td>${tag(x.match)}</td><td>${esc(x.video) || '<span class="mut">chưa quay</span>'}${x.photos ? ` · ${x.photos} ảnh` : ''}</td></tr>`).join('')
+    || '<tr><td colspan="4" class="mut">Chưa có mã nào.</td></tr>';
+}
+
+function pickMime(){
+  const c = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+  return c.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+}
+
+function startRec(){
+  if (!curCode){ $('curStatus').innerHTML = '<span class="pill p-warn">Quét hoặc gõ mã đơn trước khi quay</span>'; return; }
+  const out = cv.captureStream(30);
+  stream.getAudioTracks().forEach(t => out.addTrack(t));
+  const mime = pickMime();
+  try { recorder = new MediaRecorder(out, mime ? {mimeType:mime, videoBitsPerSecond:2500000} : {videoBitsPerSecond:2500000}); }
+  catch(e){ recorder = new MediaRecorder(out); }
+  chunks = [];
+  recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
+  recorder.onstop = finishRec;
+  recorder.start(1000); recStart = Date.now();
+  $('bRec').textContent = 'Dừng quay'; $('bRec').classList.replace('acc','red');
+  $('bScan').disabled = true; $('lastVid').hidden = true;
+}
+
+function finishRec(){
+  const type = recorder.mimeType || 'video/webm';
+  const ext = type.includes('mp4') ? 'mp4' : 'webm';
+  const d = new Date();
+  const name = `${curCode}_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.${ext}`;
+  lastFile = new File(chunks, name, {type: type.split(';')[0]});
+  const e = log.find(x => x.code === curCode);
+  if (e){ e.video = name; saveLog(); }
+  showLast('Video vừa quay');
+  $('bRec').textContent = 'Bắt đầu quay'; $('bRec').classList.replace('red','acc');
+  $('bScan').disabled = false;
+  recorder = null;
+}
+
+function showLast(title){
+  $('lvTitle').textContent = title;
+  $('lvName').textContent = `${lastFile.name} · ${(lastFile.size/1048576).toFixed(1)} MB`;
+  $('lastVid').hidden = false;
+  $('bShare').hidden = !(navigator.canShare && navigator.canShare({files:[lastFile]}));
+}
+function takePhoto(){
+  if (!curCode){ $('curStatus').innerHTML = '<span class="pill p-warn">Quét hoặc gõ mã đơn trước khi chụp</span>'; return; }
+  cv.toBlob(b => {
+    if (!b) return;
+    const e = log.find(x => x.code === curCode);
+    const n = e ? (e.photos = (e.photos || 0) + 1) : 1;
+    const d = new Date();
+    const name = `${curCode}_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}_anh${n}.jpg`;
+    lastFile = new File([b], name, {type:'image/jpeg'});
+    if (e) saveLog();
+    beep(true);
+    showLast(`Ảnh vừa chụp (ảnh thứ ${n} của đơn này)`);
+  }, 'image/jpeg', 0.88);
+}
+$('bShot').onclick = takePhoto;
+$('bCam').onclick = () => stream ? stopCam() : startCam();
+$('bScan').onclick = () => { curCode = ''; $('curCode').textContent = '—'; $('curStatus').innerHTML = ''; setScanning(true); };
+$('bRec').onclick = () => (recorder && recorder.state === 'recording') ? recorder.stop() : startRec();
+const takeManual = () => { const c = normCode($('manual').value); if (c.length >= 4){ gotCode(c); $('manual').value = ''; } };
+$('bManual').onclick = takeManual;
+$('manual').addEventListener('keydown', e => { if (e.key === 'Enter') takeManual(); });
+$('bSave').onclick = () => {
+  if (!lastFile) return;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(lastFile); a.download = lastFile.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+$('bShare').onclick = async () => {
+  if (!lastFile) return;
+  try { await navigator.share({files:[lastFile], title:lastFile.name, text:lastFile.name}); } catch(e){}
+};
+$('logSearch').oninput = renderLog;
+$('bLogClear').onclick = () => { if (confirm('Xoá toàn bộ danh sách đã quét trên máy này?')){ log = []; saveLog(); } };
+$('bLogXls').onclick = () => {
+  const ws = XLSX.utils.json_to_sheet(log.map(x => ({'Giờ quét':x.t, 'Mã đơn':x.code, 'Trên sàn':x.match==='khớp'?'Có':x.match==='lạ'?'Không có':'', 'Tên video':x.video, 'Số ảnh':x.photos||0})));
+  ws['!cols'] = [{wch:20},{wch:24},{wch:10},{wch:40}];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Da quet');
+  const d = new Date(); XLSX.writeFile(wb, `hang-hoan-da-quet_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}.xlsx`);
+};
+$('fPlatPhone').onchange = async e => {
+  phonePlat = [];
+  for (const f of e.target.files){ try { phonePlat.push(...await readPlatform(f)); } catch(err){} }
+  phoneIdx = buildIndex(phonePlat);
+  $('platPhoneInfo').textContent = phonePlat.length ? `Đã nạp ${phonePlat.length} đơn từ ${e.target.files.length} file.` : 'Không đọc được đơn nào trong file.';
+};
+renderLog();
+
+/* ================= ĐỐI CHIẾU ================= */
+let plat = [], khoCodes = [], res = null, filter = 'late';
+
+$('fPlat').onchange = async e => {
+  plat = []; const info = [];
+  for (const f of e.target.files){
+    try { const r = await readPlatform(f); plat.push(...r); info.push(`${esc(f.name)} — <b>${r.length}</b> đơn`); }
+    catch(err){ info.push(`${esc(f.name)} — <span style="color:var(--bad)">không đọc được</span>`); }
+  }
+  $('platInfo').innerHTML = info.map(x => `<div>${x}</div>`).join('');
+  const heads = [...new Set(plat.flatMap(r => r.head))];
+  const dateHeads = heads.filter(h => /ngày|thời gian|date|time|created|tạo/i.test(h));
+  const pref = dateHeads.find(h => /hoàn|trả|return|yêu cầu|request|refund/i.test(h)) || dateHeads[0] || '';
+  $('dateCol').innerHTML = '<option value="">Không tính hạn</option>' + heads.map(h => `<option ${h===pref?'selected':''}>${esc(h)}</option>`).join('');
+};
+$('fKho').onchange = async e => {
+  khoCodes = []; const info = [];
+  for (const f of e.target.files){
+    try { const c = await readKho(f); khoCodes.push(...c); info.push(`${esc(f.name)} — <b>${c.length}</b> mã`); }
+    catch(err){ info.push(`${esc(f.name)} — <span style="color:var(--bad)">không đọc được</span>`); }
+  }
+  $('khoInfo').innerHTML = info.map(x => `<div>${x}</div>`).join('');
+};
+$('bFromLog').onclick = () => {
+  const extra = log.map(x => x.code).join('\n');
+  $('paste').value = ($('paste').value.trim() ? $('paste').value.trim() + '\n' : '') + extra;
+  $('runNote').textContent = `Đã thêm ${log.length} mã từ danh sách quét.`;
+};
+
+$('bRun').onclick = () => {
+  const pasted = $('paste').value.split(/[\s,;]+/).map(normCode).filter(isCode);
+  const all = [...khoCodes, ...pasted];
+  if (!plat.length){ $('runNote').textContent = 'Chưa chọn file sàn.'; return; }
+  if (!all.length){ $('runNote').textContent = 'Chưa có mã hàng kho đã nhận.'; return; }
+  const count = new Map(); all.forEach(c => count.set(c, (count.get(c)||0)+1));
+  const idx = new Map(); plat.forEach((r,i) => r.keys.forEach(k => { if (!idx.has(k)) idx.set(k, []); idx.get(k).push(i); }));
+  const got = new Map(); const odd = [];
+  for (const c of count.keys()){
+    const hits = idx.get(c);
+    if (hits) hits.forEach(i => got.set(i, c)); else odd.push(c);
+  }
+  const dc = $('dateCol').value, lim = +$('days').value || 10;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const rows = plat.map((r,i) => {
+    const s = summary(r);
+    const d = dc ? parseDate(r.cells[dc]) : null;
+    const age = d ? Math.floor((today - d) / 864e5) : null;
+    const st = got.has(i) ? 'ok' : (age !== null && age > lim ? 'late' : 'wait');
+    return {st, src:r.src, ...s, date:d, age, scanned:got.get(i)||'', cells:r.cells};
+  });
+  odd.forEach(c => rows.push({st:'odd', src:'Kho đã nhận', order:'', track:c, prod:'', date:null, age:null, scanned:c, cells:{'Mã kho đã bắn':c}}));
+  const dup = [...count].filter(([,n]) => n > 1).length;
+  res = {rows, dup};
+  filter = rows.some(r => r.st==='late') ? 'late' : rows.some(r => r.st==='odd') ? 'odd' : 'ok';
+  $('result').hidden = false; $('bResXls').disabled = false;
+  $('runNote').textContent = `Đối chiếu ${plat.length} đơn trên sàn với ${count.size} mã kho` + (dup ? ` · ${dup} mã bị bắn trùng` : '') + '.';
+  renderRes();
+};
+
+const ST = {
+  ok:{t:'Đã về kho, khớp sàn', p:'p-ok'},
+  wait:{t:'Chưa về, còn trong hạn', p:'p-warn'},
+  late:{t:'Quá hạn chưa về — cần khiếu nại', p:'p-bad'},
+  odd:{t:'Hàng lạ: kho nhận, sàn không có', p:'p-bad'}
+};
+function renderRes(){
+  const n = k => res.rows.filter(r => r.st===k).length;
+  $('stats').innerHTML = ['ok','wait','late','odd'].map(k => `<button class="stat ${k} ${k===filter?'on':''}" data-k="${k}"><b>${n(k)}</b>${ST[k].t}</button>`).join('');
+  $('stats').querySelectorAll('.stat').forEach(b => b.onclick = () => { filter = b.dataset.k; renderRes(); });
+  $('resTitle').textContent = ST[filter].t;
+  const q = normCode($('resSearch').value);
+  const list = res.rows.filter(r => r.st===filter && (!q || [r.order,r.track,r.scanned].some(v => normCode(v).includes(q))));
+  $('resBody').innerHTML = list.slice(0, 500).map(r => `<tr><td><span class="pill ${ST[r.st].p}">${r.st==='ok'?'Đã về':r.st==='wait'?'Đang chờ':r.st==='late'?'Quá hạn':'Hàng lạ'}</span></td><td>${esc(r.src)}</td><td class="c">${esc(r.order)}</td><td class="c">${esc(r.track)}</td><td>${esc(r.prod)}</td><td>${fmtD(r.date)}</td><td>${r.age ?? ''}</td></tr>`).join('')
+    || '<tr><td colspan="7" class="mut">Không có đơn nào.</td></tr>';
+}
+$('resSearch').oninput = () => res && renderRes();
+$('bResXls').onclick = () => {
+  if (!res) return;
+  const wb = XLSX.utils.book_new();
+  const names = {late:'Qua han chua ve', odd:'Hang la', wait:'Dang cho', ok:'Da ve khop'};
+  for (const k of ['late','odd','wait','ok']){
+    const data = res.rows.filter(r => r.st===k).map(r => ({'Tình trạng':ST[k].t, 'File':r.src, 'Số ngày':r.age ?? '', 'Mã kho đã bắn':r.scanned, ...r.cells}));
+    const ws = XLSX.utils.json_to_sheet(data.length ? data : [{'Tình trạng':'Không có đơn nào'}]);
+    XLSX.utils.book_append_sheet(wb, ws, names[k]);
+  }
+  const d = new Date(); XLSX.writeFile(wb, `doi-chieu-hang-hoan_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}.xlsx`);
+};
+}
+</script>
+</body>
+</html>
