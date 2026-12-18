@@ -110,10 +110,15 @@ td.c{font-weight:500;word-break:break-all}
       <div class="card" id="lastVid" hidden>
         <h3 id="lvTitle">Video vừa quay</h3>
         <p id="lvName" class="c" style="word-break:break-all"></p>
+        <p class="mut">Máy tự gửi lên Google Drive, không cần bấm gì. Hai nút dưới chỉ dùng khi cần gửi thêm qua Zalo hoặc lưu vào máy.</p>
         <div class="row">
-          <button class="b acc" id="bShare">Gửi qua Zalo / Drive</button>
+          <button class="b ghost" id="bShare">Gửi qua Zalo</button>
           <button class="b ghost" id="bSave">Lưu vào máy</button>
         </div>
+      </div>
+      <div class="card" id="upCard" hidden>
+        <h3>Gửi lên Google Drive</h3>
+        <div id="upList" class="files"></div>
       </div>
       <div class="card">
         <h3>Danh sách đơn hoàn trên sàn (không bắt buộc)</h3>
@@ -200,7 +205,7 @@ td.c{font-weight:500;word-break:break-all}
     <ol class="steps">
       <li><b>Nhận hàng hoàn (lúc shipper giao):</b> chọn <b>1. Nhận hàng</b> → <b>Bật camera</b> → đưa lần lượt từng tem vào khung, mỗi tiếng "bíp" là một đơn đã ghi nhận. Đơn quét trùng sẽ báo màu vàng.</li>
       <li><b>Quay khui hàng (1–2 ngày sau cũng được):</b> chọn <b>2. Quay / chụp</b> → quét tem, máy báo ngày nhận và đơn đã có video chưa → bấm <b>Bắt đầu quay</b>, khui gói hàng trước camera, xong bấm <b>Dừng quay</b>. Cần ảnh thì bấm <b>Chụp ảnh</b> (chụp bao nhiêu tấm cũng được). Mã đơn và giờ được in sẵn trên video và ảnh.</li>
-      <li><b>Gửi video:</b> bấm <b>Gửi qua Zalo / Drive</b>. Nên gửi vào một thư mục Google Drive chung — admin gõ mã đơn vào ô tìm kiếm Drive là ra đúng video, không cần mở từng cái.</li>
+      <li><b>Gửi video:</b> không cần bấm gì — video và ảnh tự lên thư mục <b>Video hang hoan</b> trên Google Drive, link video ghi luôn vào Google Sheet. Admin gõ mã đơn vào ô tìm kiếm Drive là ra đúng video.</li>
     </ol>
   </div>
   <div class="card">
@@ -318,17 +323,18 @@ let log = store.get('hh_log', []);
 
 function draw(){
   if (stream && video.videoWidth){
-    const vw = video.videoWidth, vh = video.videoHeight;
+    const sc = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
+    const vw = Math.round(video.videoWidth * sc), vh = Math.round(video.videoHeight * sc);
     if (cv.width !== vw || cv.height !== vh){ cv.width = vw; cv.height = vh; }
     ctx.drawImage(video, 0, 0, vw, vh);
-    const fs = Math.round(vh * 0.045), bh = Math.round(fs * 2.6);
+    const fs = Math.round(Math.min(vw, vh) * 0.06), bh = Math.round(fs * 3.2);
     ctx.fillStyle = 'rgba(0,0,0,.62)'; ctx.fillRect(0, vh-bh, vw, bh);
     ctx.font = `700 ${fs}px Geist, Arial, sans-serif`; ctx.textBaseline = 'middle';
     ctx.fillStyle = '#fff';
-    ctx.fillText(`MÃ: ${curCode || '—'}`, fs*0.6, vh - bh/2);
-    const t = fmtDT(new Date());
-    const tw = ctx.measureText(t).width;
-    ctx.fillText(t, vw - tw - fs*0.6, vh - bh/2);
+    ctx.fillText(`MÃ: ${curCode || '—'}`, fs*0.6, vh - bh + fs*1.0);
+    ctx.font = `500 ${Math.round(fs*0.8)}px Geist, Arial, sans-serif`;
+    ctx.fillText(fmtDT(new Date()), fs*0.6, vh - bh + fs*2.25);
+    ctx.font = `700 ${fs}px Geist, Arial, sans-serif`;
     if (recorder && recorder.state === 'recording'){
       const s = Math.floor((Date.now()-recStart)/1000);
       const lbl = `REC ${pad(Math.floor(s/60))}:${pad(s%60)}`;
@@ -467,7 +473,7 @@ function renderLog(){
   const today = fmtDT(new Date()).slice(0, 10);
   $('logCount').textContent = `(${log.length} mã · hôm nay ${log.filter(x => x.t.startsWith(today)).length} · chưa quay ${log.filter(x => !x.video).length})`;
   const tag = k => k==='khớp' ? '<span class="pill p-ok">Có</span>' : k==='lạ' ? '<span class="pill p-bad">Không có</span>' : '<span class="pill p-mut">?</span>';
-  $('logBody').innerHTML = list.slice(0, 300).map(x => `<tr><td>${esc(x.t)}</td><td class="c">${esc(x.code)}</td><td>${esc(x.may)}</td><td>${tag(x.match)}</td><td>${esc(x.video) || '<span class="mut">chưa quay</span>'}${x.photos ? ` · ${x.photos} ảnh` : ''}</td></tr>`).join('')
+  $('logBody').innerHTML = list.slice(0, 300).map(x => `<tr><td>${esc(x.t)}</td><td class="c">${esc(x.code)}</td><td>${esc(x.may)}</td><td>${tag(x.match)}</td><td>${x.video ? (/^https:\/\/(drive|docs)\.google\.com\//.test(x.link || '') ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.video)}</a>` : esc(x.video)) : '<span class="mut">chưa quay</span>'}${x.photos ? ` · ${x.photos} ảnh` : ''}</td></tr>`).join('')
     || '<tr><td colspan="5" class="mut">Chưa có mã nào.</td></tr>';
 }
 
@@ -481,7 +487,7 @@ function startRec(){
   const out = cv.captureStream(30);
   stream.getAudioTracks().forEach(t => out.addTrack(t));
   const mime = pickMime();
-  try { recorder = new MediaRecorder(out, mime ? {mimeType:mime, videoBitsPerSecond:2500000} : {videoBitsPerSecond:2500000}); }
+  try { recorder = new MediaRecorder(out, mime ? {mimeType:mime, videoBitsPerSecond:1200000} : {videoBitsPerSecond:1200000}); }
   catch(e){ recorder = new MediaRecorder(out); }
   chunks = [];
   recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
@@ -500,6 +506,7 @@ function finishRec(){
   const e = log.find(x => x.code === curCode);
   if (e){ e.video = name; saveLog(); enqueue(e); }
   showLast('Video vừa quay');
+  addUpload(lastFile, curCode, true);
   $('bRec').textContent = 'Bắt đầu quay'; $('bRec').classList.replace('red','acc');
   $('bScan').disabled = false;
   recorder = null;
@@ -523,8 +530,57 @@ function takePhoto(){
     if (e){ saveLog(); enqueue(e); }
     beep(true);
     showLast(`Ảnh vừa chụp (ảnh thứ ${n} của đơn này)`);
-  }, 'image/jpeg', 0.88);
+    addUpload(lastFile, curCode, false);
+  }, 'image/jpeg', 0.85);
 }
+
+/* ---------- tự gửi video / ảnh lên Google Drive ---------- */
+const uploads = [];
+let upBusy = false;
+function addUpload(file, code, isVideo){
+  uploads.unshift({file, code, isVideo, st:'wait', pct:0});
+  runUploads();
+}
+async function runUploads(){
+  renderUp();
+  if (upBusy || !syncUrl) return;
+  const u = [...uploads].reverse().find(x => x.st === 'wait');
+  if (!u) return;
+  upBusy = true; u.st = 'up'; u.pct = 0; renderUp();
+  try {
+    if (u.file.size > 36 * 1048576) throw new Error('big');
+    const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(u.file); });
+    const resp = await new Promise((res, rej) => {
+      const x = new XMLHttpRequest();
+      x.open('POST', syncUrl);
+      x.upload.onprogress = e => { if (e.lengthComputable){ u.pct = Math.round(e.loaded / e.total * 100); renderUp(); } };
+      x.onload = () => { try { res(JSON.parse(x.responseText)); } catch(e){ rej(e); } };
+      x.onerror = rej; x.ontimeout = rej;
+      x.send(JSON.stringify({upload:{name:u.file.name, type:u.file.type, data}}));
+    });
+    if (!resp.ok || !resp.url) throw 0;
+    u.st = 'ok'; u.url = resp.url;
+    if (u.isVideo){ const e = log.find(x => x.code === u.code); if (e){ e.link = resp.url; saveLog(); enqueue(e); } }
+  } catch(err){ u.st = err && err.message === 'big' ? 'big' : 'err'; }
+  upBusy = false;
+  runUploads();
+}
+function renderUp(){
+  $('upCard').hidden = !uploads.length;
+  const txt = u => u.st === 'wait' ? '<span class="pill p-mut">Chờ gửi</span>'
+    : u.st === 'up' ? `<span class="pill p-warn">Đang gửi ${u.pct}%</span>`
+    : u.st === 'ok' ? '<span class="pill p-ok">Đã lên Drive</span>'
+    : u.st === 'big' ? '<span class="pill p-bad">File quá lớn, hãy gửi qua Zalo</span>'
+    : '<span class="pill p-bad">Lỗi mạng</span>';
+  $('upList').innerHTML = uploads.slice(0, 8).map((u, i) => `<div class="row" style="justify-content:space-between"><span class="c" style="word-break:break-all">${esc(u.file.name)}</span><span>${txt(u)}${u.st === 'err' ? ` <button class="b ghost" data-retry="${i}" style="min-height:40px;padding:6px 12px">Gửi lại</button>` : ''}</span></div>`).join('')
+    + (uploads.some(u => u.st === 'wait' || u.st === 'up') ? '<p class="mut" style="margin:4px 0 0">Đang gửi — đừng tắt app. Vẫn quét / quay đơn khác bình thường.</p>' : '');
+}
+$('upList').addEventListener('click', e => {
+  const i = e.target.dataset.retry;
+  if (i !== undefined){ uploads[+i].st = 'wait'; runUploads(); }
+});
+addEventListener('online', () => { uploads.forEach(u => { if (u.st === 'err') u.st = 'wait'; }); runUploads(); });
+addEventListener('beforeunload', e => { if (uploads.some(u => u.st === 'wait' || u.st === 'up')){ e.preventDefault(); e.returnValue = ''; } });
 $('bShot').onclick = takePhoto;
 $('bCam').onclick = () => stream ? stopCam() : startCam();
 $('bScan').onclick = () => { curCode = ''; $('curCode').textContent = '—'; $('curStatus').innerHTML = ''; setScanning(true); };
@@ -568,7 +624,7 @@ const tKey = t => { const m = String(t).match(/(\d+)\/(\d+)\/(\d+) (\d+):(\d+):?
 function enqueue(e){
   if (!syncUrl) return;
   queue = queue.filter(q => q.code !== e.code);
-  queue.push({code:e.code, t:e.t, may:e.may || devName, match:e.match, video:e.video || '', photos:e.photos || 0});
+  queue.push({code:e.code, t:e.t, may:e.may || devName, match:e.match, video:e.video || '', photos:e.photos || 0, link:e.link || ''});
   store.set('hh_queue', queue);
   flush();
 }
@@ -595,11 +651,12 @@ async function pull(){
     for (const x of j.rows){
       const c = normCode(x.code); if (!c) continue;
       const l = map.get(c);
-      if (!l){ const n = {code:c, t:x.t, match:x.match || '?', video:x.video || '', photos:x.photos || 0, may:x.may || ''}; log.push(n); map.set(c, n); }
+      if (!l){ const n = {code:c, t:x.t, match:x.match || '?', video:x.video || '', photos:x.photos || 0, may:x.may || '', link:x.link || ''}; log.push(n); map.set(c, n); }
       else {
         if (!l.video && x.video) l.video = x.video;
         if ((x.photos || 0) > (l.photos || 0)) l.photos = x.photos;
         if (!l.may && x.may) l.may = x.may;
+        if (!l.link && x.link) l.link = x.link;
       }
     }
     log.sort((a, b) => tKey(b.t).localeCompare(tKey(a.t)));
@@ -622,7 +679,7 @@ $('bSync').onclick = () => {
   const u = $('syncUrl').value.trim();
   store.set('hh_sync', u); syncUrl = u || SYNC_EMBED;
   log.forEach(x => { if (!x.may) x.may = devName; });
-  if (syncUrl){ queue = log.map(x => ({code:x.code, t:x.t, may:x.may, match:x.match, video:x.video || '', photos:x.photos || 0})); store.set('hh_queue', queue); }
+  if (syncUrl){ queue = log.map(x => ({code:x.code, t:x.t, may:x.may, match:x.match, video:x.video || '', photos:x.photos || 0, link:x.link || ''})); store.set('hh_queue', queue); }
   saveLog(); flush().then(pull);
 };
 setInterval(() => { flush(); pull(); }, 20000);
